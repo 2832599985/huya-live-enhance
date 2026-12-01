@@ -1,0 +1,56 @@
+<!--
+  采集来源：https://www.huya.com/770714 (cxy0714官方直播间-无畏契约-虎牙直播)
+  采集时间：2026-12-01 23:34 (UTC+8)
+  说明：播放器底部控制栏 #player-ctrl-wrap 内实时回看进度条 (#match-replay-progress) DOM 快照
+-->
+<div id="match-replay-progress" class="match-replay-trial-tip" style="display: flex;">
+  <!-- 进度条轨道、热力图、打点与悬停缩略图预览区 -->
+  <div class="match-replay-track">
+    <div class="match-replay-bg"></div>
+    <div class="thermodynamic-container" style="display: none;">
+      <canvas id="match-replay-thermodynamic"></canvas>
+    </div>
+    <div class="match-replay-bar" style="width: 2453px;"></div>
+    <div class="match-replay-btn">
+      <div class="btn-circle"></div>
+      <div class="match-replay-btn-border"></div>
+    </div>
+    <div class="hover-flag" style="display: none; left: 1677px;"></div>
+    <div id="match-replay-item-container"></div>
+    <div id="match-replay-thumbnail" style="display: none;">
+      <div class="thumbnail-container"></div>
+      <div class="desc"></div>
+    </div>
+  </div>
+
+  <!-- 进度条右侧操作与状态按钮区 -->
+  <div class="match-replay-actions" style="display: flex;">
+    <button type="button" class="match-replay-login-btn">登录看回放</button>
+    <button type="button" class="match-replay-watch-point-btn" style="display: none;">
+      <span class="back-live-text match-replay-text-gold"></span>
+    </button>
+    <button type="button" class="match-replay-back-live-btn" style="display: none;">
+      <span class="back-live-text">返回直播</span>
+    </button>
+    <button type="button" class="match-replay-trial-tip-btn" style="display: flex;">
+      <span class="back-live-text match-replay-text-gold">VIP享回看</span>
+    </button>
+    <button type="button" class="match-replay-live-time-btn" disabled="" style="display: none;">
+      <span class="back-live-text match-replay-text-gold">已开播3h15min</span>
+    </button>
+    <div class="player-back-live" title="返回直播" style="display: none;">
+      <p></p>
+      <span>返回直播</span>
+      <div class="player-back-live-tips">发生了新的事件 ，快回到直播看看</div>
+    </div>
+  </div>
+</div>
+
+<!--
+  注：试看提示浮窗 (.match-replay-open-vip-btn) 在初始化时会被 vplayerUI.js 通过
+  c.appendTo("#videoContainer") 移动到 #videoContainer 下，结构如下：
+-->
+<div class="match-replay-open-vip-btn match-replay-trial" style="display: none;">
+  <div class="match-replay-tip"><span>试看中0s</span></div>
+  <button type="button" class="match-replay-open-vip-action">开通VIP</button>
+</div>

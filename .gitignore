@@ -1,0 +1,12 @@
+# 本地下载的第三方播放器 bundle（不随仓库分发）
+work/
+
+# 浏览器/测试产物
+.playwright-mcp/
+node_modules/
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini

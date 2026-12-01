@@ -1,0 +1,109 @@
+<!--
+  采集来源：https://www.huya.com/770714 (cxy0714官方直播间-无畏契约-虎牙直播)
+  采集时间：2026-12-01 23:31 ~ 2026-12-02 00:19 (UTC+8)
+  说明：虎牙直播间页面及播放器内主要广告/商业推广容器 DOM 快照汇总
+-->
+
+<!-- 1. 前贴片广告容器（vplayerUI.js 模板：src/tpl/ad/new-pre-ad.ejs，挂载于 #videoContainer，小窗直播挂载于 #pre-ab-video） -->
+<div id="pre-ab-video"></div>
+<div class="pre-ab-new-wrap">
+  <div class="ab-content-container">
+    <div class="bg-img"></div>
+    <div class="bg-cover"></div>
+    <div class="ab-content"></div>
+    <div class="pre-ad-details-wrap">
+      <div class="pre-ad-details-group">
+        <div class="logo"></div>
+        <div class="text-group">
+          <div class="title ellipsis"></div>
+          <div class="desc"></div>
+        </div>
+      </div>
+      <div class="btn"><span></span></div>
+    </div>
+  </div>
+  <button type="button" class="ad-open-vip-btn">开通VIP免广告</button>
+  <div class="ab-logo">
+    <i>广告</i>
+    <div class="line"></div>
+    <div id="sound"></div>
+  </div>
+  <div class="ab-skip-group">
+    <div class="ab-skip">跳过</div>
+    <div class="negative-feedBack-tip"></div>
+  </div>
+</div>
+
+<!-- 2. 右侧公屏顶部横幅广告（slotCode: 2023webbanner，第 2 次刷新采样实测：虎牙 SSP 素材） -->
+<div id="public-screen-ab" class="main-ab-close-mode" style="display: block;">
+  <div id="ab-banner" style="display: flex; cursor: pointer;">
+    <div class="banner-image">
+      <img src="https://business.msstatic.com/ssp/material/dzybdJlfPDgaCa1bBaa.jpg">
+      <div class="ab-qr-code-wrap">
+        <div class="ab-qr-code-container">
+          <div class="ab-qr-code"></div>
+        </div>
+        <div class="ab-qr-code-desc"></div>
+      </div>
+    </div>
+    <div class="explain-group">
+      <div class="title">2026全新传奇</div>
+      <div class="explain">0氪爽玩</div>
+      <div class="details-btn-group">
+        <div id="details-btn-1" class="public-ab-details-btn">
+          <div class="ab-qrcode-logo"></div>
+          <span>立即下载</span>
+        </div>
+        <div id="details-btn-2" class="public-ab-details-btn" style="display: none;">
+          <div class="ab-qrcode-logo"></div>
+          <span>立即下载</span>
+        </div>
+      </div>
+    </div>
+    <div class="glow-effect"></div>
+  </div>
+  <div class="close-btn">
+    <div class="btn-hotzone"></div>
+  </div>
+</div>
+
+<!-- 3. 右侧聊天区内嵌活动横幅 iframe（#wrap-income，338x86） -->
+<iframe src="https://zt.huya.com/597e827e/mobile/index.html?iChannel=1&amp;hideloading=1&amp;use304Cache=1&amp;useLoading=0&amp;useCloseHide=1&amp;anchorUid=1279518938631&amp;channelId=1279518938631&amp;SubChannelId=1279518938631&amp;anchorYYId=35184415743533"></iframe>
+
+<!-- 4. 直播间标题栏右上角活动轮播角标 -->
+<div id="room-hd-banner" class="room-hd-banner">
+  <div class="roomBannerInfo--qhdO1kKkAfo5xLzx1lUC">
+    <div class="bannerList--AKf5FLmrD0A6a4NROwS7" style="transform: translateY(0px);">
+      <a rel="noopener noreferrer" class="bannerItem--SKsroN5L9Hs8j7HvyrI2">
+        <div class="bannerLeft--eYg4_CV8gojrOGlGXCKg">
+          <div class="bannerTitle--zfrtP7x9gpT0qemx1IoB">点亮进度</div>
+          <div class="bannerProgress--pefC88VgzlZlb6tdUmmq">
+            <span class="currentNum--NLhtxHRIAD38cyEzJ8wZ">3</span>
+            <span class="totalNum--tdKX6KEmm9fcxoLCeiBe">/9</span>
+          </div>
+        </div>
+        <div class="bannerIcon--sw6zQbwvjNNIiF2tzeYF">
+          <img src="https://diy-assets.msstatic.com/sushengmao/giftwall.png" alt="点亮进度">
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- 5. 全页主题背景包装（#J_spbg.diy-toutu2） -->
+<div class="diy-toutu2 J_un_race" id="J_spbg" style="background-image: url(&quot;https://zt.msstatic.com/diy_common/d6be44bef620440b9c07d3b312d943a1.jpg&quot;); height: 720px; background-size: contain; width: 100%; background-color: transparent;" rel="1">
+  <div class="tu-mid-area J_hot" style="height: auto;" rel="2"></div>
+  <div class="J_ttVideo" style="display: none;" rel="3"></div>
+</div>
+
+<!--
+  6. 左侧导航栏底部广告数据（读取自 localStorage["sidebar/ads"]）：
+  {
+    "id": 33329,
+    "promotionType": 4,
+    "title": "2026年年度团队赛",
+    "picUrl": "https://livewebbs2.msstatic.com/huya_1796008412_content.jpg",
+    "link": "https://zt.huya.com/5aa55715/pc/index.html",
+    "showArea": 14
+  }
+-->
