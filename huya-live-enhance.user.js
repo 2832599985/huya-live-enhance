@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Huya 直播增强（回看试看 + 去广告）
 // @namespace    local.huya.enhance
-// @version      1.0.0
+// @version      1.0.2
 // @description  合并 matchReplay 试看延长与直播间去广告：L1 DOM/CSS、L2 adReport/WUP、L3 tafHandler + DOM 兜底
 // @author       local
 // @match        https://www.huya.com/*
@@ -15,6 +15,8 @@
 
   const TAG = '[huya-enhance]';
   const W = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
+
+  if (W.__huyaEnhance) return;
 
   // 回看试看：7 天。setTimeout 上限约 24.8 天，不要超过 2147483 秒。
   const TRIAL_SECONDS = 604800;
@@ -54,6 +56,7 @@
     '#sidebarBanner',
     '#room-hd-banner',
     '.ab-icon',
+    '[class*="xsb-"]',
     '.player-danmu-ab',
     '.new-reward-ab-wrap',
     '.new-reward-ab-container',
@@ -67,6 +70,8 @@
     '.video-ab-warp',
     '.banner-ab-warp',
     '.ext-ab-wrap',
+    '#player-ext-wrap',
+    '.room-business-game',
     '.ab-qrcode-card',
     '.ab-qrcode-card-container'
   ].join(',') + '{display:none!important}';
@@ -84,6 +89,8 @@
     '.video-ab-warp',
     '.banner-ab-warp',
     '.ext-ab-wrap',
+    '#player-ext-wrap',
+    '.room-business-game',
     '.ab-qrcode-card',
     '.ab-qrcode-card-container',
     '.player-danmu-ab'
@@ -100,6 +107,8 @@
   ];
 
   const hookedUI = new WeakSet();
+  const hookedPlayer = new WeakSet();
+  const hookedVcore = new WeakSet();
   const refreshScheduled = new WeakSet();
 
   const log = (...args) => {
@@ -184,19 +193,44 @@
     return false;
   }
 
+  function sweepFloatingPromoCards(now) {
+    const roots = document.querySelectorAll('#player-wrap, .player-gift-wrap, .room-player-main');
+    for (const root of roots) {
+      const divs = root.querySelectorAll('div');
+      for (const el of divs) {
+        if (!el || el.style.display === 'none') continue;
+        if (el.id === 'pre-ab-video' || el.classList.contains('pre-ab-new-wrap') || el.querySelector('#hy-video')) continue;
+        const txt = (el.innerText || '').trim();
+        if (!txt || txt.length > 100) continue;
+        if (!txt.includes('立即预约') && !txt.includes('扫码下载')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width >= 100 && r.width <= 380 && r.height >= 120 && r.height <= 420) {
+          if (el.__hyAdLastHandled && now - el.__hyAdLastHandled < 5000) continue;
+          el.__hyAdLastHandled = now;
+          if (!tryCloseAd(el)) {
+            el.style.display = 'none';
+          }
+        }
+      }
+    }
+  }
+
   function sweepAds() {
     if (document.hidden) return;
     trySkipPreAd();
+    const now = Date.now();
     for (const sel of TAF_AD_SELECTORS) {
       const nodes = document.querySelectorAll(sel);
       for (const el of nodes) {
-        if (!el || el.__hyAdHandled) continue;
-        el.__hyAdHandled = true;
+        if (!el) continue;
+        if (el.__hyAdLastHandled && now - el.__hyAdLastHandled < 5000) continue;
+        el.__hyAdLastHandled = now;
         if (!tryCloseAd(el)) {
           el.style.display = 'none';
         }
       }
     }
+    sweepFloatingPromoCards(now);
   }
 
   function startDomSweep() {
@@ -326,7 +360,7 @@
         const pr = origNew.apply(this, arguments);
 
         // 回看试看：改写 getMatchPlaybackPointPos 的 tLimit.iTrialTime
-        if (method === 'getMatchPlaybackPointPos') {
+        if (method === 'getMatchPlaybackPointPos' && pr && typeof pr.then === 'function') {
           return pr.then((r) => {
             try {
               patchTrialResponse(r);
@@ -369,60 +403,82 @@
         return origAdd.apply(this, arguments);
       };
     }
-    if (ui.vcore && typeof ui.vcore.addTafListener === 'function') {
-      const origVcAdd = ui.vcore.addTafListener;
-      ui.vcore.addTafListener = function (uri, cb) {
-        if (AD_URIS.has(String(uri))) {
-          log('L3 blocked vcore TAF listener', uri);
-          return;
-        }
-        return origVcAdd.apply(this, arguments);
-      };
-    }
+    hookVcoreTaf(ui);
 
     scheduleTrialRefresh(ui);
     log('hooked vplayerUI (trial + adblock)');
     return true;
   }
 
-  function hookPlayerEarly(p) {
-    if (!p) return;
+  function hookVcoreTaf(ui) {
+    const vc = ui && ui.vcore;
+    if (!vc || hookedVcore.has(vc) || typeof vc.addTafListener !== 'function') return false;
+    hookedVcore.add(vc);
+    const origVcAdd = vc.addTafListener;
+    vc.addTafListener = function (uri, cb) {
+      if (AD_URIS.has(String(uri))) {
+        log('L3 blocked vcore TAF listener', uri);
+        return;
+      }
+      return origVcAdd.apply(this, arguments);
+    };
+    return true;
+  }
 
+  function tryHookAllOnPlayer(p) {
     hookTafHandler(p);
-    if (p.vplayerUI) hookUI(p.vplayerUI);
+    const ui = p.vplayerUI;
+    if (ui) {
+      hookUI(ui);
+      try { hookADReport(ui); } catch (e) { log('hookADReport failed', e); }
+      hookVcoreTaf(ui);
+    }
+    return Boolean(
+      p.__hyTafHooked &&
+      ui &&
+      hookedUI.has(ui) &&
+      ui.__hyAdReportHooked &&
+      ui.vcore &&
+      hookedVcore.has(ui.vcore)
+    );
+  }
+
+  function hookPlayerEarly(p) {
+    if (!p || hookedPlayer.has(p)) return;
+    hookedPlayer.add(p);
+
+    if (tryHookAllOnPlayer(p)) return;
 
     let n = 0;
     const timer = setInterval(() => {
-      hookTafHandler(p);
-      if (p.vplayerUI) hookUI(p.vplayerUI);
-      if (p.__hyTafHooked && p.vplayerUI && hookedUI.has(p.vplayerUI)) {
-        clearInterval(timer);
-      } else if (++n > 1500) {
+      if (tryHookAllOnPlayer(p) || ++n > 1500) {
         clearInterval(timer); // 30s
       }
     }, 20);
   }
 
+  function wrapVPlayerCtor(v) {
+    if (typeof v !== 'function' || v.__hyWrapped) return v;
+    function Wrapped(...args) {
+      const inst = new v(...args);
+      try { hookPlayerEarly(inst); } catch (e) { log('hookPlayerEarly failed', e); }
+      return inst;
+    }
+    Wrapped.prototype = v.prototype;
+    Wrapped.__hyWrapped = true;
+    try { Object.setPrototypeOf(Wrapped, v); } catch (e) {}
+    log('captured VPlayer');
+    return Wrapped;
+  }
+
   function installVPlayerHook() {
     try {
-      let current = (typeof W.VPlayer === 'function') ? W.VPlayer : undefined;
+      let current = (typeof W.VPlayer === 'function') ? wrapVPlayerCtor(W.VPlayer) : undefined;
       Object.defineProperty(W, 'VPlayer', {
         configurable: true,
         get() { return current; },
         set(v) {
-          if (typeof v !== 'function') {
-            current = v;
-            return;
-          }
-          function Wrapped(...args) {
-            const inst = new v(...args);
-            try { hookPlayerEarly(inst); } catch (e) { log('hookPlayerEarly failed', e); }
-            return inst;
-          }
-          Wrapped.prototype = v.prototype;
-          try { Object.setPrototypeOf(Wrapped, v); } catch (e) {}
-          current = Wrapped;
-          log('captured VPlayer');
+          current = (typeof v === 'function') ? wrapVPlayerCtor(v) : v;
         }
       });
     } catch (e) {
@@ -431,42 +487,51 @@
   }
 
   function waitForPlayer() {
-    const R = W.TT_ROOM_PLAYER;
-    if (!R || typeof R.ready !== 'function') {
-      setTimeout(waitForPlayer, 300);
-      return;
-    }
-    try {
-      R.ready((p) => { if (p) hookPlayerEarly(p); });
-    } catch (e) {
-      log('TT_ROOM_PLAYER.ready failed', e);
-    }
+    let tries = 0;
+    const timer = setInterval(() => {
+      const R = W.TT_ROOM_PLAYER;
+      if (R && typeof R.ready === 'function') {
+        clearInterval(timer);
+        try {
+          R.ready((p) => { if (p) hookPlayerEarly(p); });
+        } catch (e) {
+          log('TT_ROOM_PLAYER.ready failed', e);
+        }
+      } else if (++tries > 200) {
+        clearInterval(timer); // 60s
+      }
+    }, 300);
   }
 
   // ---------- main ----------
 
-  function main() {
+  function initDom() {
     injectCSS();
-    suppressPreAdFrequency();
-    installVPlayerHook();
     startDomSweep();
-    waitForPlayer();
+  }
 
+  function main() {
     try {
       W.__huyaEnhance = {
-        version: '1.0.0',
+        version: '1.0.2',
         trial: TRIAL_SECONDS,
         adblock: true,
         at: Date.now()
       };
       // 兼容旧标记，方便排查
-      W.__matchReplayTrial = { version: '1.0.0', trial: TRIAL_SECONDS, at: Date.now() };
-      W.__huyaAdblock = { version: '1.0.0', layers: ['L1', 'L2', 'L3'], at: Date.now() };
+      W.__matchReplayTrial = { version: '1.0.2', trial: TRIAL_SECONDS, at: Date.now() };
+      W.__huyaAdblock = { version: '1.0.2', layers: ['L1', 'L2', 'L3'], at: Date.now() };
     } catch (e) {}
+
+    suppressPreAdFrequency();
+    installVPlayerHook();
+    waitForPlayer();
+
+    if (document.documentElement) initDom();
+    else document.addEventListener('DOMContentLoaded', initDom, { once: true });
 
     log('script loaded, trial =', TRIAL_SECONDS, 's, adblock = on');
   }
 
-  if (document.documentElement) main();
-  else document.addEventListener('DOMContentLoaded', main, { once: true });
+  main();
 })();

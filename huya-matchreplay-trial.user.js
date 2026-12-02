@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Huya 实时回看试看延长（ScriptCat）
 // @namespace    local.huya.matchreplay
-// @version      1.0.0
+// @version      1.0.1
 // @description  将虎牙直播间 matchReplay 客户端试看额度改为 7 天；仅用于自有账号/本地研究
 // @author       local
 // @match        https://www.huya.com/*
@@ -20,6 +20,7 @@
 
   // ScriptCat 默认在沙箱里执行；unsafeWindow 才是页面真正的 window。
   const W = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window;
+  if (W.__huyaEnhance || W.__matchReplayTrial) return;
 
   const hookedUI = new WeakSet();
   const hookedPlayer = new WeakSet();
@@ -46,7 +47,7 @@
     ui.sendWupNew = function (servant, method, req, rspType) {
       const pr = origSendWupNew.apply(this, arguments);
 
-      if (method === 'getMatchPlaybackPointPos') {
+      if (method === 'getMatchPlaybackPointPos' && pr && typeof pr.then === 'function') {
         return pr.then((r) => {
           try {
             patchPointPosResponse(r);
@@ -104,27 +105,27 @@
   }
 
   // 方案 A：拦截 window.VPlayer 构造，拿到页面创建的播放器实例。
+  function wrapVPlayerCtor(v) {
+    if (typeof v !== 'function' || v.__hyWrapped) return v;
+    function Wrapped(...args) {
+      const inst = new v(...args);
+      try { hookPlayer(inst); } catch (e) { log('hookPlayer failed', e); }
+      return inst;
+    }
+    Wrapped.prototype = v.prototype;
+    Wrapped.__hyWrapped = true;
+    try { Object.setPrototypeOf(Wrapped, v); } catch (e) {}
+    log('captured VPlayer');
+    return Wrapped;
+  }
+
   try {
-    let current = (typeof W.VPlayer === 'function') ? W.VPlayer : undefined;
+    let current = (typeof W.VPlayer === 'function') ? wrapVPlayerCtor(W.VPlayer) : undefined;
     Object.defineProperty(W, 'VPlayer', {
       configurable: true,
       get() { return current; },
       set(v) {
-        if (typeof v !== 'function') {
-          current = v;
-          return;
-        }
-
-        function Wrapped(...args) {
-          const inst = new v(...args);
-          try { hookPlayer(inst); } catch (e) { log('hookPlayer failed', e); }
-          return inst;
-        }
-
-        Wrapped.prototype = v.prototype;
-        try { Object.setPrototypeOf(Wrapped, v); } catch (e) {}
-        current = Wrapped;
-        log('captured VPlayer');
+        current = (typeof v === 'function') ? wrapVPlayerCtor(v) : v;
       }
     });
   } catch (e) {
@@ -149,7 +150,7 @@
     }, 100);
   })();
 
-  try { W.__matchReplayTrial = { version: '1.0.0', trial: TRIAL_SECONDS, at: Date.now() }; } catch (e) {}
+  try { W.__matchReplayTrial = { version: '1.0.1', trial: TRIAL_SECONDS, at: Date.now() }; } catch (e) {}
   log('script loaded, trial =', TRIAL_SECONDS, 's');
 })();
 
